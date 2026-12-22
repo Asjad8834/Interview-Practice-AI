@@ -1,10 +1,15 @@
 
+/* =========================================
+   AUTH FORM
+========================================= */
+
 .auth-main {
   .form-container {
     width: 100%;
     max-width: 425px;
     position: relative;
     z-index: 2;
+    margin: 0 auto;
   }
 
   form {
@@ -18,16 +23,7 @@
     display: flex;
     flex-direction: column;
     gap: 9px;
-
-        input:-webkit-autofill,
-    input:-webkit-autofill:hover,
-    input:-webkit-autofill:focus,
-    input:-webkit-autofill:active {
-      -webkit-text-fill-color: #fff !important;
-      -webkit-box-shadow: 0 0 0 1000px #1d1d1d inset !important;
-      transition: background-color 9999s ease-in-out 0s;
-      caret-color: white;
-    }
+    width: 100%;
 
     label {
       color: #a3a3a3;
@@ -38,7 +34,8 @@
 
     input {
       width: 100%;
-      height: 49px;
+      min-width: 0;
+      height: 52px;
       padding: 0 19px;
       border: 1px solid transparent;
       outline: none;
@@ -58,13 +55,28 @@
         background: #222;
         box-shadow: 0 0 0 3px rgba(163, 60, 174, 0.12);
       }
+
+      /* Chrome autofill */
+      &:-webkit-autofill,
+      &:-webkit-autofill:hover,
+      &:-webkit-autofill:focus,
+      &:-webkit-autofill:active {
+        -webkit-text-fill-color: #fff !important;
+        -webkit-box-shadow: 0 0 0 1000px #1d1d1d inset !important;
+        transition: background-color 9999s ease-in-out 0s;
+        caret-color: white;
+      }
     }
   }
+
+  /* =========================================
+     SUBMIT BUTTON
+  ========================================= */
 
   .auth-submit {
     position: relative;
     width: 100%;
-    height: 49px;
+    height: 52px;
     margin-top: 8px;
     border: 2px solid transparent;
     border-radius: 30px;
@@ -105,11 +117,16 @@
     }
   }
 
+  /* =========================================
+     LOGIN / REGISTER SWITCH
+  ========================================= */
+
   .auth-switch {
     text-align: center;
     margin-top: 16px;
     font-size: 14px;
     color: #999;
+    line-height: 1.6;
 
     a {
       color: #df5792;
@@ -124,6 +141,10 @@
   }
 }
 
+/* =========================================
+   TABLETS AND MOBILE
+========================================= */
+
 @media (max-width: 600px) {
   .auth-main {
     .form-container {
@@ -131,16 +152,56 @@
     }
 
     form {
-      gap: 16px;
+      gap: 17px;
     }
 
-    .input-group input {
-      height: 48px;
-      font-size: 14px;
+    .input-group {
+      gap: 8px;
+
+      label {
+        font-size: 13px;
+      }
+
+      input {
+        height: 50px;
+        font-size: 16px;
+        padding: 0 17px;
+      }
     }
 
     .auth-submit {
-      height: 48px;
+      height: 50px;
+      margin-top: 5px;
+
+      .auth-button-content {
+        font-size: 15px;
+      }
+    }
+
+    .auth-switch {
+      font-size: 13px;
+      margin-top: 14px;
+    }
+  }
+}
+
+/* =========================================
+   SMALL PHONES
+========================================= */
+
+@media (max-width: 360px) {
+  .auth-main {
+    .input-group input {
+      height: 47px;
+      padding: 0 14px;
+    }
+
+    .auth-submit {
+      height: 47px;
+    }
+
+    .auth-switch {
+      font-size: 12px;
     }
   }
 }
