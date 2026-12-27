@@ -23,7 +23,7 @@ const getScoreClass = (score) => {
 
 const Home = () => {
   const { generating, generateReport, getReports, reports } = useInterview();
-  const { user, handleLogout } = useAuth();
+  const { user, submitting: authSubmitting, handleLogout } = useAuth();
 
   const [jobDescription, setJobDescription] = useState("");
   const [selfDescription, setSelfDescription] = useState("");
@@ -141,6 +141,7 @@ const Home = () => {
           type="button"
           className="home-logout-btn"
           onClick={handleLogoutClick}
+          disabled={authSubmitting}
           aria-label="Logout"
         >
           <LogoutIcon size={16} />

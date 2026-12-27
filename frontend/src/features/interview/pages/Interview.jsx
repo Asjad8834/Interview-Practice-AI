@@ -171,7 +171,7 @@ const Interview = () => {
     getResumePdf,
   } = useInterview();
 
-  const { user, handleLogout } = useAuth();
+  const { user, submitting: authSubmitting, handleLogout } = useAuth();
   const { interviewId } = useParams();
   const navigate = useNavigate();
 
@@ -321,6 +321,7 @@ const Interview = () => {
               type="button"
               className="logout-button"
               onClick={handleLogoutClick}
+              disabled={authSubmitting}
             >
               <LogoutIcon size={16} />
               Logout

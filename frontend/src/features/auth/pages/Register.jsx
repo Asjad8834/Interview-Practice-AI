@@ -40,6 +40,7 @@ const Register = () => {
         state: {
           email: targetEmail,
           notice: result.message || result.error,
+          codeJustSent: result.ok,
         },
       });
       return;

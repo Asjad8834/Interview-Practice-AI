@@ -1,23 +1,9 @@
 const nodemailer = require("nodemailer");
+const MailComposer = require("nodemailer/lib/mail-composer");
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    type: "OAuth2",
-    user: process.env.GOOGLE_USER,
-    clientId: process.env.GOOGLE_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    refreshToken: process.env.GOOGLE_REFRESH_TOKEN,
-  },
-});
-
-transporter.verify((error) => {
-  if (error) {
-    console.error("Email transporter configuration error:", error.message);
-  } else {
-    console.log("Email service is ready to send messages");
-  }
-});
+const OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const GMAIL_SEND_URL =
+  "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
 
 const escapeHtml = (value = "") =>
   String(value)
@@ -27,17 +13,144 @@ const escapeHtml = (value = "") =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
+function buildRawMimeMessage({ from, to, subject, text, html }) {
+  return new Promise((resolve, reject) => {
+    const mail = new MailComposer({ from, to, subject, text, html });
+    mail.compile().build((err, message) => {
+      if (err) return reject(err);
+      return resolve(message.toString("base64url"));
+    });
+  });
+}
+
+async function fetchGmailAccessToken() {
+  const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN } =
+    process.env;
+
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REFRESH_TOKEN) {
+    throw new Error(
+      "Missing Google OAuth2 credentials (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN)."
+    );
+  }
+
+  const body = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    client_secret: GOOGLE_CLIENT_SECRET,
+    refresh_token: GOOGLE_REFRESH_TOKEN,
+    grant_type: "refresh_token",
+  });
+
+  const response = await fetch(OAUTH_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+    signal: AbortSignal.timeout(15000),
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok || !data.access_token) {
+    const reason =
+      data.error_description || data.error || `HTTP ${response.status}`;
+    throw new Error(`Failed to obtain Gmail OAuth2 access token: ${reason}`);
+  }
+
+  return data.access_token;
+}
+
+async function sendViaGmailRestApi({ from, to, subject, text, html }) {
+  const accessToken = await fetchGmailAccessToken();
+  const raw = await buildRawMimeMessage({ from, to, subject, text, html });
+
+  const response = await fetch(GMAIL_SEND_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ raw }),
+    signal: AbortSignal.timeout(20000),
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const reason =
+      data?.error?.message || data?.error || `HTTP ${response.status}`;
+    throw new Error(`Gmail REST API send failed: ${reason}`);
+  }
+
+  return data;
+}
+
+async function sendViaSmtpFallback({ from, to, subject, text, html }) {
+  const accessToken = await fetchGmailAccessToken();
+
+  const transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 587,
+    secure: false,
+    family: 4, // Force IPv4 (avoids ENETUNREACH on IPv6-less containers)
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+    auth: {
+      type: "OAuth2",
+      user: process.env.GOOGLE_USER,
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      refreshToken: process.env.GOOGLE_REFRESH_TOKEN,
+      accessToken,
+    },
+  });
+
+  return transporter.sendMail({ from, to, subject, text, html });
+}
+
 const sendEmail = async ({ to, subject, text, html }) => {
-  const info = await transporter.sendMail({
+  if (!process.env.GOOGLE_USER) {
+    throw new Error("GOOGLE_USER environment variable is not set.");
+  }
+
+  const mailPayload = {
     from: `"AI Interview Prep" <${process.env.GOOGLE_USER}>`,
     to,
     subject,
     text,
     html,
-  });
+  };
 
-  return info;
+  // Primary: Gmail REST API over HTTPS (port 443 — works on Render free tier where SMTP is blocked)
+  try {
+    return await sendViaGmailRestApi(mailPayload);
+  } catch (apiError) {
+    console.warn(
+      "Gmail REST API failed, trying IPv4 SMTP fallback:",
+      apiError.message
+    );
+
+    try {
+      return await sendViaSmtpFallback(mailPayload);
+    } catch (smtpError) {
+      console.error("SMTP fallback also failed:", smtpError.message);
+      throw apiError;
+    }
+  }
 };
+
+// Lightweight startup check over HTTPS (never touches blocked SMTP ports)
+if (
+  process.env.GOOGLE_USER &&
+  process.env.GOOGLE_CLIENT_ID &&
+  process.env.GOOGLE_CLIENT_SECRET &&
+  process.env.GOOGLE_REFRESH_TOKEN
+) {
+  fetchGmailAccessToken()
+    .then(() => console.log("Email service (Gmail OAuth2 HTTPS) is ready"))
+    .catch((err) =>
+      console.error("Email service OAuth2 configuration error:", err.message)
+    );
+}
 
 const buildVerificationOtpHtml = ({ username, otp, expiresInMinutes }) => {
   const safeName = escapeHtml(username || "there");

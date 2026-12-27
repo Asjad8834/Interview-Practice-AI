@@ -18,13 +18,14 @@ const VerifyEmail = () => {
   const initialEmail =
     location.state?.email || sessionStorage.getItem(PENDING_EMAIL_KEY) || "";
   const initialNotice = location.state?.notice || "";
+  const codeJustSent = Boolean(location.state?.codeJustSent);
 
   const [email, setEmail] = useState(initialEmail);
   const [digits, setDigits] = useState(Array(OTP_LENGTH).fill(""));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(initialNotice);
   const [resending, setResending] = useState(false);
-  const [cooldown, setCooldown] = useState(initialEmail ? 60 : 0);
+  const [cooldown, setCooldown] = useState(codeJustSent ? 60 : 0);
 
   const inputRefs = useRef([]);
 
