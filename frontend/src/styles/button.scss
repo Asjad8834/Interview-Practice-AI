@@ -1,20 +1,33 @@
-.button{
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
   border: none;
   outline: none;
-  padding-inline: 1.5rem;
-  padding-block: 0.5rem;
-  border-radius: 1rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 0.65rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
   cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.15s ease, background-color 0.2s ease;
 
-  transition: all 0.3s ease-in-out;
+  &.primary-button {
+    background-color: #840884;
+    color: #fff;
 
-  &.primary-button{
-    background-color: rgb(132, 8, 132);
-    color: white;
+    &:hover:not(:disabled) {
+      background-color: #9b0c9b;
+    }
   }
 
-  &:active{
-    transform: scale(0.9);
+  &:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 }

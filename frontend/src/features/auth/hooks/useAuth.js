@@ -1,250 +1,193 @@
-import { useContext, useEffect } from "react";
-import { AuthContext } from "../auth.context";
-
+import { useCallback, useContext } from "react";
+import { AuthContext } from "../auth-context";
 import {
-    login,
-    register,
-    logout,
-    getMe
+  login,
+  register,
+  verifyOtp,
+  resendOtp,
+  logout,
 } from "../services/auth.api";
 
-
 export const useAuth = () => {
+  const context = useContext(AuthContext);
 
-    const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
 
-    if (!context) {
-        throw new Error("useAuth must be used within an AuthProvider");
-    }
+  const { user, setUser, loading, submitting, setSubmitting } = context;
 
-    const {
-        user,
-        setUser,
-        loading,
-        setLoading
-    } = context;
+  const handleLogin = useCallback(
+    async ({ email, password }) => {
+      setSubmitting(true);
 
+      try {
+        const data = await login({ email, password });
 
-    // ===============================
-    // LOGIN
-    // ===============================
-
-    const handleLogin = async ({ email, password }) => {
-
-        setLoading(true);
-
-        try {
-
-            const data = await login({
-                email,
-                password
-            });
-
-            // Store JWT returned by backend
-            if (data.token) {
-                localStorage.setItem("token", data.token);
-            }
-
-            // Store user in React state
-            setUser(data.user);
-
-            return true;
-
-        } catch (error) {
-
-            console.error(
-                "Login error:",
-                error.response?.data || error.message
-            );
-
-            setUser(null);
-
-            return false;
-
-        } finally {
-
-            setLoading(false);
-
+        if (data.token) {
+          localStorage.setItem("token", data.token);
         }
-    };
 
+        setUser(data.user ?? null);
 
-    // ===============================
-    // REGISTER
-    // ===============================
+        return { ok: true, requiresVerification: false, error: null };
+      } catch (error) {
+        const errData = error.response?.data;
+        const message =
+          errData?.message ||
+          error.message ||
+          "Login failed. Please check your credentials.";
 
-    const handleRegister = async ({
-        username,
-        email,
-        password
-    }) => {
+        console.error("Login failed:", errData || error.message);
+        setUser(null);
 
-        setLoading(true);
-
-        try {
-
-            const data = await register({
-                username,
-                email,
-                password
-            });
-
-            // Store JWT returned by backend
-            if (data.token) {
-                localStorage.setItem("token", data.token);
-            }
-
-            // Store user in React state
-            setUser(data.user);
-
-            return true;
-
-        } catch (error) {
-
-            console.error(
-                "Registration error:",
-                error.response?.data || error.message
-            );
-
-            setUser(null);
-
-            return false;
-
-        } finally {
-
-            setLoading(false);
-
-        }
-    };
-
-
-    // ===============================
-    // LOGOUT
-    // ===============================
-
-    const handleLogout = async () => {
-
-        setLoading(true);
-
-        try {
-
-            await logout();
-
-        } catch (error) {
-
-            console.error(
-                "Logout error:",
-                error.response?.data || error.message
-            );
-
-        } finally {
-
-            // Remove JWT from browser
-            localStorage.removeItem("token");
-
-            // Clear React authentication state
-            setUser(null);
-
-            setLoading(false);
-        }
-    };
-
-
-    // ===============================
-    // GET CURRENT USER
-    // ===============================
-
-    const handleGetMe = async () => {
-
-        setLoading(true);
-
-        try {
-
-            const data = await getMe();
-
-            setUser(data.user);
-
-            return data.user;
-
-        } catch (error) {
-
-            console.error(
-                "Get current user error:",
-                error.response?.data || error.message
-            );
-
-            // Invalid/expired token
-            if (error.response?.status === 401) {
-                localStorage.removeItem("token");
-            }
-
-            setUser(null);
-
-            return null;
-
-        } finally {
-
-            setLoading(false);
-
-        }
-    };
-
-
-    // ===============================
-    // RESTORE LOGIN AFTER REFRESH
-    // ===============================
-
-    useEffect(() => {
-
-        const getAndSetUser = async () => {
-
-            const token = localStorage.getItem("token");
-
-            // No token means user is not logged in
-            if (!token) {
-
-                setUser(null);
-                setLoading(false);
-
-                return;
-            }
-
-            try {
-
-                const data = await getMe();
-
-                setUser(data.user);
-
-            } catch (error) {
-
-                console.error(
-                    "Error restoring user session:",
-                    error.response?.data || error.message
-                );
-
-                // Token is invalid/expired
-                localStorage.removeItem("token");
-
-                setUser(null);
-
-            } finally {
-
-                setLoading(false);
-            }
+        return {
+          ok: false,
+          requiresVerification: Boolean(errData?.requiresVerification),
+          email: errData?.email || email,
+          error: message,
         };
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [setSubmitting, setUser]
+  );
 
+  const handleRegister = useCallback(
+    async ({ username, email, password }) => {
+      setSubmitting(true);
 
-        getAndSetUser();
+      try {
+        const data = await register({ username, email, password });
 
-    }, [setUser, setLoading]);
+        if (data.requiresVerification) {
+          setUser(null);
+          return {
+            ok: true,
+            requiresVerification: true,
+            email: data.email || email,
+            message: data.message,
+            error: null,
+          };
+        }
 
+        if (data.token) {
+          localStorage.setItem("token", data.token);
+        }
 
-    return {
-        user,
-        loading,
-        handleLogin,
-        handleRegister,
-        handleLogout,
-        handleGetMe
-    };
+        setUser(data.user ?? null);
+
+        return {
+          ok: true,
+          requiresVerification: false,
+          email: data.user?.email || email,
+          message: data.message,
+          error: null,
+        };
+      } catch (error) {
+        const errData = error.response?.data;
+        const message =
+          errData?.message ||
+          error.message ||
+          "Registration failed. Please try again.";
+
+        console.error("Registration failed:", errData || error.message);
+        setUser(null);
+
+        return {
+          ok: false,
+          requiresVerification: Boolean(errData?.requiresVerification),
+          email: errData?.email || email,
+          error: message,
+        };
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [setSubmitting, setUser]
+  );
+
+  const handleVerifyOtp = useCallback(
+    async ({ email, otp }) => {
+      setSubmitting(true);
+
+      try {
+        const data = await verifyOtp({ email, otp });
+
+        if (data.token) {
+          localStorage.setItem("token", data.token);
+        }
+
+        setUser(data.user ?? null);
+
+        return { ok: true, error: null };
+      } catch (error) {
+        const errData = error.response?.data;
+        const message =
+          errData?.message ||
+          error.message ||
+          "Verification failed. Please check the code and try again.";
+
+        console.error("OTP verification failed:", errData || error.message);
+
+        return { ok: false, error: message };
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [setSubmitting, setUser]
+  );
+
+  const handleResendOtp = useCallback(async ({ email }) => {
+    try {
+      const data = await resendOtp({ email });
+      return {
+        ok: true,
+        message: data.message,
+        error: null,
+        retryAfterSeconds: 60,
+      };
+    } catch (error) {
+      const errData = error.response?.data;
+      const message =
+        errData?.message ||
+        error.message ||
+        "Unable to resend verification code.";
+
+      console.error("Resend OTP failed:", errData || error.message);
+
+      return {
+        ok: false,
+        message: null,
+        error: message,
+        retryAfterSeconds: errData?.retryAfterSeconds ?? 0,
+      };
+    }
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    setSubmitting(true);
+
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Logout error:", error.response?.data || error.message);
+    } finally {
+      localStorage.removeItem("token");
+      setUser(null);
+      setSubmitting(false);
+    }
+  }, [setSubmitting, setUser]);
+
+  return {
+    user,
+    loading,
+    submitting,
+    handleLogin,
+    handleRegister,
+    handleVerifyOtp,
+    handleResendOtp,
+    handleLogout,
+  };
 };

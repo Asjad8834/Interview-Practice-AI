@@ -2,10 +2,12 @@ import { createBrowserRouter } from "react-router";
 
 import Login from "./features/auth/pages/Login";
 import Register from "./features/auth/pages/Register";
+import VerifyEmail from "./features/auth/pages/VerifyEmail";
 import Protected from "./features/auth/components/Protected";
 
 import Home from "./features/interview/pages/Home";
 import Interview from "./features/interview/pages/Interview";
+import NotFound from "./components/NotFound";
 
 export const router = createBrowserRouter([
   {
@@ -17,19 +19,27 @@ export const router = createBrowserRouter([
     element: <Register />,
   },
   {
-    path: "/",
-    element:<Protected><Home /></Protected>,
+    path: "/verify-email",
+    element: <VerifyEmail />,
   },
-
   {
-    path:"/interview/:interviewId",
-    element:<Protected> <Interview /> </Protected>
+    path: "/",
+    element: (
+      <Protected>
+        <Home />
+      </Protected>
+    ),
   },
-
-  //Path for 404 page
+  {
+    path: "/interview/:interviewId",
+    element: (
+      <Protected>
+        <Interview />
+      </Protected>
+    ),
+  },
   {
     path: "*",
-    element: <h1 style={{textAlign:"center", marginTop:50, marginBottom:50}}>404 Not Found</h1>,
-  }
-
+    element: <NotFound />,
+  },
 ]);

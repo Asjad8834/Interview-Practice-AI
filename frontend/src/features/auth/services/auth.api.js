@@ -1,68 +1,49 @@
 import api from "../../../services/api";
 
 export async function register({ username, email, password }) {
-  try {
-    const response = await api.post("/auth/register", {
-      username,
-      email,
-      password,
-    });
+  const { data } = await api.post("/auth/register", {
+    username,
+    email,
+    password,
+  });
 
-    return response.data;
-  } catch (error) {
-    console.error(
-      "Error registering user:",
-      error.response?.data || error.message
-    );
+  return data;
+}
 
-    throw error;
-  }
+export async function verifyOtp({ email, otp }) {
+  const { data } = await api.post("/auth/verify-otp", {
+    email,
+    otp,
+  });
+
+  return data;
+}
+
+export async function resendOtp({ email }) {
+  const { data } = await api.post("/auth/resend-otp", {
+    email,
+  });
+
+  return data;
 }
 
 export async function login({ email, password }) {
-  try {
-    const response = await api.post("/auth/login", {
-      email,
-      password,
-    });
+  const { data } = await api.post("/auth/login", {
+    email,
+    password,
+  });
 
-    return response.data;
-  } catch (error) {
-    console.error(
-      "Error logging in:",
-      error.response?.data || error.message
-    );
-
-    throw error;
-  }
+  return data;
 }
 
 export async function logout() {
-  try {
-    const response = await api.get("/auth/logout");
+  const { data } = await api.post("/auth/logout");
 
-    return response.data;
-  } catch (error) {
-    console.error(
-      "Error logging out:",
-      error.response?.data || error.message
-    );
-
-    throw error;
-  }
+  return data;
 }
 
 export async function getMe() {
-  try {
-    const response = await api.get("/auth/get-me");
+  const { data } = await api.get("/auth/get-me");
 
-    return response.data;
-  } catch (error) {
-    console.error(
-      "Error getting current user:",
-      error.response?.data || error.message
-    );
-
-    throw error;
-  }
+  return data;
 }

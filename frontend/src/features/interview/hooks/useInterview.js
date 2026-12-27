@@ -1,206 +1,253 @@
-import { getAllInterviewReports, generateInterviewReport, getInterviewReportById, generateResumePdf } from "../services/interview.api"
-import { useContext, useEffect } from "react"
-import { InterviewContext } from "../interview.context"
-import { useParams } from "react-router"
+import { useCallback, useContext } from "react";
+import { InterviewContext } from "../interview-context";
+import {
+  getAllInterviewReports,
+  generateInterviewReport,
+  getInterviewReportById,
+  generateResumePdf,
+} from "../services/interview.api";
 
+const renderPdfTabMessage = (targetWindow, { title, heading, body, showSpinner }) => {
+  const doc = targetWindow.document;
+  doc.title = title;
 
-export const useInterview = () => {
-
-    const context = useContext(InterviewContext)
-    const { interviewId } = useParams()
-
-    if (!context) {
-        throw new Error("useInterview must be used within an InterviewProvider")
+  const style = doc.createElement("style");
+  style.textContent = `
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 24px;
+      box-sizing: border-box;
     }
-
-    const { loading, setLoading, report, setReport, reports, setReports } = context
-
-    const generateReport = async ({ jobDescription, selfDescription, resumeFile }) => {
-        setLoading(true)
-        let response = null
-        try {
-            response = await generateInterviewReport({ jobDescription, selfDescription, resumeFile })
-            setReport(response.interviewReport)
-        } catch (error) {
-            console.log(error)
-        } finally {
-            setLoading(false)
-        }
-
-        return response.interviewReport
+    .box { text-align: center; max-width: 420px; }
+    .spinner {
+      width: 40px;
+      height: 40px;
+      margin: 0 auto 20px;
+      border: 4px solid #2a3348;
+      border-top-color: #ff2d78;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
     }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h2 { margin: 0 0 10px; font-size: 1.25rem; }
+    p { margin: 0; color: #7d8590; line-height: 1.6; }
+  `;
 
-    const getReportById = async (interviewId) => {
-        setLoading(true)
-        let response = null
-        try {
-            response = await getInterviewReportById(interviewId)
-            setReport(response.interviewReport)
-        } catch (error) {
-            console.log(error)
-        } finally {
-            setLoading(false)
-        }
-        return response.interviewReport
-    }
+  doc.head.replaceChildren(style);
 
-    const getReports = async () => {
-        setLoading(true)
-        let response = null
-        try {
-            response = await getAllInterviewReports()
-            setReports(response.interviewReports)
-        } catch (error) {
-            console.log(error)
-        } finally {
-            setLoading(false)
-        }
+  const box = doc.createElement("div");
+  box.className = "box";
 
-        return response.interviewReports
-    }
+  if (showSpinner) {
+    const spinner = doc.createElement("div");
+    spinner.className = "spinner";
+    box.appendChild(spinner);
+  }
 
-    const getResumePdf = async (interviewReportId) => {
-    setLoading(true);
+  const h2 = doc.createElement("h2");
+  h2.textContent = heading;
+  box.appendChild(h2);
 
-    // Open the new tab immediately while still inside
-    // the user's click event.
-    const pdfWindow = window.open("", "_blank");
+  const p = doc.createElement("p");
+  p.textContent = body;
+  box.appendChild(p);
 
-    try {
-        if (!pdfWindow) {
-            throw new Error(
-                "Popup was blocked. Please allow popups for this site."
-            );
-        }
-
-        // Show something while the PDF is being generated.
-        pdfWindow.document.write(`
-            <!DOCTYPE html>
-            <html>
-                <head>
-                    <title>Generating Resume...</title>
-                    <style>
-                        body {
-                            margin: 0;
-                            height: 100vh;
-                            display: flex;
-                            align-items: center;
-                            justify-content: center;
-                            background: #0f1117;
-                            color: white;
-                            font-family: Arial, sans-serif;
-                        }
-
-                        .container {
-                            text-align: center;
-                        }
-
-                        .spinner {
-                            width: 40px;
-                            height: 40px;
-                            margin: 0 auto 20px;
-                            border: 4px solid #333;
-                            border-top: 4px solid #ff1493;
-                            border-radius: 50%;
-                            animation: spin 1s linear infinite;
-                        }
-
-                        @keyframes spin {
-                            to {
-                                transform: rotate(360deg);
-                            }
-                        }
-
-                        h2 {
-                            margin-bottom: 8px;
-                        }
-
-                        p {
-                            color: #aaa;
-                        }
-                    </style>
-                </head>
-
-                <body>
-                    <div class="container">
-                        <div class="spinner"></div>
-
-                        <h2>Generating your resume...</h2>
-
-                        <p>
-                            Please wait while your personalized resume is created.
-                        </p>
-                    </div>
-                </body>
-            </html>
-        `);
-
-        pdfWindow.document.close();
-
-        // Generate the PDF.
-        const response = await generateResumePdf({
-            interviewReportId,
-        });
-
-        // Convert response to PDF Blob.
-        const blob = new Blob([response], {
-            type: "application/pdf",
-        });
-
-        // Create temporary PDF URL.
-        const url = window.URL.createObjectURL(blob);
-
-        // Navigate the already-opened tab to the PDF.
-        pdfWindow.location.href = url;
-
-        // Keep the Blob URL alive long enough for the PDF
-        // viewer to load.
-        setTimeout(() => {
-            window.URL.revokeObjectURL(url);
-        }, 60000);
-
-    } catch (error) {
-
-        console.error(
-            "Error generating resume PDF:",
-            error
-        );
-
-        // If the new tab was successfully opened,
-        // show the error there instead of leaving it blank.
-        if (pdfWindow && !pdfWindow.closed) {
-
-            pdfWindow.document.body.innerHTML = `
-                <div style="
-                    font-family: Arial, sans-serif;
-                    padding: 40px;
-                    text-align: center;
-                ">
-                    <h2>Unable to generate resume</h2>
-
-                    <p>
-                        Something went wrong while generating
-                        your resume. Please try again.
-                    </p>
-                </div>
-            `;
-        }
-
-        throw error;
-
-    } finally {
-        setLoading(false);
-    }
+  doc.body.replaceChildren(box);
 };
 
-    useEffect(() => {
-        if (interviewId) {
-            getReportById(interviewId)
-        } else {
-            getReports()
+export const useInterview = () => {
+  const context = useContext(InterviewContext);
+
+  if (!context) {
+    throw new Error("useInterview must be used within an InterviewProvider");
+  }
+
+  const {
+    loading,
+    setLoading,
+    generating,
+    setGenerating,
+    downloadingPdf,
+    setDownloadingPdf,
+    report,
+    setReport,
+    reports,
+    setReports,
+    error,
+    setError,
+  } = context;
+
+  const generateReport = useCallback(
+    async ({ jobDescription, selfDescription, resumeFile }) => {
+      setGenerating(true);
+      setError(null);
+
+      try {
+        const response = await generateInterviewReport({
+          jobDescription,
+          selfDescription,
+          resumeFile,
+        });
+
+        const created = response?.interviewReport ?? null;
+        setReport(created);
+
+        if (created) {
+          setReports((prev) => [
+            created,
+            ...prev.filter((item) => item._id !== created._id),
+          ]);
         }
-    }, [ interviewId ])
 
-    return { loading, report, reports, generateReport, getReportById, getReports, getResumePdf }
+        return { ok: Boolean(created), report: created, error: null };
+      } catch (err) {
+        const message =
+          err.response?.data?.message ||
+          err.message ||
+          "Failed to generate interview plan. Please try again.";
 
-}
+        console.error("Error generating interview report:", err);
+        setError(message);
+
+        return { ok: false, report: null, error: message };
+      } finally {
+        setGenerating(false);
+      }
+    },
+    [setGenerating, setError, setReport, setReports]
+  );
+
+  const getReportById = useCallback(
+    async (interviewId) => {
+      setLoading(true);
+      setError(null);
+      setReport(null);
+
+      try {
+        const response = await getInterviewReportById(interviewId);
+        const fetched = response?.interviewReport ?? null;
+        setReport(fetched);
+
+        return { ok: Boolean(fetched), report: fetched, error: null };
+      } catch (err) {
+        const message =
+          err.response?.data?.message ||
+          err.message ||
+          "Unable to load this interview report.";
+
+        console.error("Error fetching interview report:", err);
+        setReport(null);
+        setError(message);
+
+        return { ok: false, report: null, error: message };
+      } finally {
+        setLoading(false);
+      }
+    },
+    [setLoading, setError, setReport]
+  );
+
+  const getReports = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await getAllInterviewReports();
+      const list = response?.interviewReports ?? [];
+      setReports(list);
+
+      return { ok: true, reports: list, error: null };
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Unable to load your recent interview plans.";
+
+      console.error("Error fetching interview reports:", err);
+      setError(message);
+
+      return { ok: false, reports: [], error: message };
+    } finally {
+      setLoading(false);
+    }
+  }, [setLoading, setError, setReports]);
+
+  const getResumePdf = useCallback(
+    async (interviewReportId) => {
+      setDownloadingPdf(true);
+
+      const pdfWindow = window.open("", "_blank");
+
+      try {
+        if (!pdfWindow) {
+          return {
+            ok: false,
+            error: "Popup was blocked. Please allow popups for this site.",
+          };
+        }
+
+        renderPdfTabMessage(pdfWindow, {
+          title: "Generating Resume...",
+          heading: "Generating your resume...",
+          body: "Please wait while your personalized resume is created.",
+          showSpinner: true,
+        });
+
+        const pdfData = await generateResumePdf({ interviewReportId });
+        const blob = new Blob([pdfData], { type: "application/pdf" });
+        const url = window.URL.createObjectURL(blob);
+
+        if (!pdfWindow.closed) {
+          pdfWindow.location.href = url;
+        }
+
+        setTimeout(() => {
+          window.URL.revokeObjectURL(url);
+        }, 60000);
+
+        return { ok: true, error: null };
+      } catch (err) {
+        const message =
+          err.response?.data?.message ||
+          err.message ||
+          "Unable to generate resume PDF. Please try again.";
+
+        console.error("Error generating resume PDF:", err);
+
+        if (pdfWindow && !pdfWindow.closed) {
+          renderPdfTabMessage(pdfWindow, {
+            title: "Unable to generate resume",
+            heading: "Unable to generate resume",
+            body: message,
+            showSpinner: false,
+          });
+        }
+
+        return { ok: false, error: message };
+      } finally {
+        setDownloadingPdf(false);
+      }
+    },
+    [setDownloadingPdf]
+  );
+
+  return {
+    loading,
+    generating,
+    downloadingPdf,
+    report,
+    reports,
+    error,
+    generateReport,
+    getReportById,
+    getReports,
+    getResumePdf,
+  };
+};

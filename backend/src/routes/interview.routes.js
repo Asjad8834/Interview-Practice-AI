@@ -3,45 +3,55 @@ const express = require("express");
 const interviewRouter = express.Router();
 
 const authMiddleware = require("../middlewares/auth.middleware");
-
 const interviewController = require("../controllers/interview.controller");
-
 const upload = require("../middlewares/file.middleware");
+const { aiLimiter } = require("../middlewares/rateLimit.middleware");
 
 /**
  * @route POST /api/interview/
- * @description generate new interview report on the users self description, resume and job description
+ * @description Generate new interview report on the user's self description, resume, and job description
  * @access private
  */
-
-interviewRouter.post("/", authMiddleware.authUser, upload.single("resume"), interviewController.generateInterviewReportController );
-
+interviewRouter.post(
+  "/",
+  authMiddleware.authUser,
+  aiLimiter,
+  upload.single("resume"),
+  interviewController.generateInterviewReportController
+);
 
 /**
  * @route GET /api/interview/report/:interviewId
- * @description get interview report by interviewId
+ * @description Get interview report by interviewId
  * @access private
  */
-
-interviewRouter.get("/report/:interviewId", authMiddleware.authUser, interviewController.getInterviewReportByIdController );
-
+interviewRouter.get(
+  "/report/:interviewId",
+  authMiddleware.authUser,
+  interviewController.getInterviewReportByIdController
+);
 
 /**
  * @route GET /api/interview/reports
- * @description get all interview reports for the authenticated user
+ * @description Get all interview reports for the authenticated user
  * @access private
  */
-
-interviewRouter.get("/reports", authMiddleware.authUser, interviewController.getAllInterviewReportsController );
-
+interviewRouter.get(
+  "/reports",
+  authMiddleware.authUser,
+  interviewController.getAllInterviewReportsController
+);
 
 /**
  * @route POST /api/interview/resume/pdf/:interviewReportId
- * @description generate resume pdf based on user self description, resume content and job description.
+ * @description Generate resume PDF based on user self description, resume content, and job description
  * @access private
  */
-
-interviewRouter.post("/resume/pdf/:interviewReportId", authMiddleware.authUser, interviewController.generateResumePdfController );
-
+interviewRouter.post(
+  "/resume/pdf/:interviewReportId",
+  authMiddleware.authUser,
+  aiLimiter,
+  interviewController.generateResumePdfController
+);
 
 module.exports = interviewRouter;

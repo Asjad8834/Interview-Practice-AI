@@ -95,6 +95,14 @@ const interviewReportSchema = new mongoose.Schema(
       required: false,
     },
 
+    resumeLinks: [
+      {
+        label: { type: String, default: "" },
+        url: { type: String, required: true },
+        _id: false,
+      },
+    ],
+
     selfDescription: {
       type: String,
     },
@@ -115,7 +123,8 @@ const interviewReportSchema = new mongoose.Schema(
 
     user: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "users",
+      ref: "user",
+      index: true,
     },
   },
   {

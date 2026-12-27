@@ -1,4 +1,3 @@
-
 import { useAuth } from "../hooks/useAuth";
 import { Navigate } from "react-router";
 import AuthLoader from "./AuthLoader";
@@ -10,7 +9,7 @@ const Protected = ({ children }) => {
     return <AuthLoader />;
   }
 
-  if (!user) {
+  if (!user || user.isVerified === false) {
     return <Navigate to="/login" replace />;
   }
 

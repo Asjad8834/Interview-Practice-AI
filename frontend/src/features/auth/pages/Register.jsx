@@ -1,46 +1,71 @@
-
-import React, { useState } from "react";
-import { useNavigate, Link } from "react-router";
+import { useState } from "react";
+import { Navigate, useNavigate, Link } from "react-router";
 
 import { useAuth } from "../hooks/useAuth";
 import AuthLayout from "../components/AuthLayout";
+import AuthLoader from "../components/AuthLoader";
 import "../auth.form.scss";
 
 const Register = () => {
-
   const navigate = useNavigate();
+  const { user, loading, submitting, handleRegister } = useAuth();
 
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
 
-  const { loading, handleRegister } = useAuth();
+  if (loading) {
+    return <AuthLoader />;
+  }
+
+  if (user) {
+    return <Navigate to="/" replace />;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
 
-    const success = await handleRegister({
-      username,
-      email,
-      password
+    const result = await handleRegister({
+      username: username.trim(),
+      email: email.trim(),
+      password,
     });
 
-    if (success) {
-      navigate("/");
+    if (result.requiresVerification) {
+      const targetEmail = result.email || email.trim();
+      sessionStorage.setItem("pendingVerificationEmail", targetEmail);
+      navigate("/verify-email", {
+        state: {
+          email: targetEmail,
+          notice: result.message || result.error,
+        },
+      });
+      return;
+    }
+
+    if (result.ok) {
+      navigate("/", { replace: true });
+    } else {
+      setError(result.error);
     }
   };
 
   return (
     <AuthLayout
       title="Register"
-      subtitle="Create your free Interview AI Prep account"
+      subtitle="Create your free AI Interview Prep account"
       navLabel="Login"
       navTo="/login"
     >
-
       <div className="form-container">
-
         <form onSubmit={handleSubmit}>
+          {error && (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          )}
 
           <div className="input-group">
             <label htmlFor="username">Username</label>
@@ -49,10 +74,15 @@ const Register = () => {
               type="text"
               id="username"
               name="username"
-              placeholder="Enter username"
+              placeholder="Enter username (3–30 chars)"
               autoComplete="username"
+              minLength={3}
+              maxLength={30}
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                if (error) setError("");
+              }}
               required
             />
           </div>
@@ -67,7 +97,10 @@ const Register = () => {
               placeholder="Enter email address"
               autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (error) setError("");
+              }}
               required
             />
           </div>
@@ -79,10 +112,14 @@ const Register = () => {
               type="password"
               id="password"
               name="password"
-              placeholder="Enter your password"
+              placeholder="At least 6 characters"
               autoComplete="new-password"
+              minLength={6}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) setError("");
+              }}
               required
             />
           </div>
@@ -90,7 +127,7 @@ const Register = () => {
           <button
             className="auth-submit"
             type="submit"
-            disabled={loading}
+            disabled={submitting}
           >
             <span className="auth-button-content">
               <svg
@@ -107,20 +144,16 @@ const Register = () => {
                 <path d="M20 8v6M17 11h6" />
               </svg>
 
-              {loading ? "Creating account..." : "Register"}
+              {submitting ? "Creating account..." : "Register"}
             </span>
           </button>
-
         </form>
 
         <p className="auth-switch">
-          Already have an account?
-          {" "}
+          Already have an account?{" "}
           <Link to="/login">Login</Link>
         </p>
-
       </div>
-
     </AuthLayout>
   );
 };

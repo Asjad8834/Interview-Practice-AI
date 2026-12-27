@@ -2,39 +2,51 @@ const express = require("express");
 const authRouter = express.Router();
 const authController = require("../controllers/auth.controller");
 const authMiddleware = require("../middlewares/auth.middleware");
-
+const {
+  authLimiter,
+  otpResendLimiter,
+} = require("../middlewares/rateLimit.middleware");
 
 /**
  * @route POST /api/auth/register
- * @description Register a new user
+ * @description Register a new user and send an email verification OTP
  * @access Public
  */
-authRouter.post("/register", authController.registerUser);
+authRouter.post("/register", authLimiter, authController.registerUser);
 
+/**
+ * @route POST /api/auth/verify-otp
+ * @description Verify a user's email address with their 6-digit OTP
+ * @access Public
+ */
+authRouter.post("/verify-otp", authLimiter, authController.verifyOtp);
+
+/**
+ * @route POST /api/auth/resend-otp
+ * @description Resend a new 6-digit email verification OTP
+ * @access Public
+ */
+authRouter.post("/resend-otp", otpResendLimiter, authController.resendOtp);
 
 /**
  * @route POST /api/auth/login
- * @description Login user with email and password
+ * @description Login a verified user with email and password
  * @access Public
  */
-authRouter.post("/login", authController.loginUser);
-
+authRouter.post("/login", authLimiter, authController.loginUser);
 
 /**
- * @route GET /api/auth/logout
- * @description clear token from user cookie and add token in the blacklist
+ * @route POST /api/auth/logout
+ * @description Clear token from user cookie and add token to the blacklist
  * @access Public
  */
-authRouter.get("/logout", authController.logOutUser);
-
-
+authRouter.post("/logout", authController.logOutUser);
 
 /**
  * @route GET /api/auth/get-me
- * @description get the current logged in used details
+ * @description Get the current logged-in verified user's details
  * @access Private
  */
-authRouter.get("/get-me", authMiddleware.authUser, authController.getMe );
-
+authRouter.get("/get-me", authMiddleware.authUser, authController.getMe);
 
 module.exports = authRouter;

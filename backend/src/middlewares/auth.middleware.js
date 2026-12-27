@@ -1,15 +1,9 @@
 const jwt = require("jsonwebtoken");
 const tokenBlackListModel = require("../models/tokenBlackList.model");
+const userModel = require("../models/user.model");
 
 async function authUser(req, res, next) {
   try {
-
-    console.log("AUTH DEBUG:", {
-      hasCookieHeader: !!req.headers.cookie,
-      hasTokenCookie: !!req.cookies?.token,
-      origin: req.headers.origin,
-    });
-
     let token = req.cookies.token;
 
     if (!token && req.headers.authorization) {
@@ -27,30 +21,58 @@ async function authUser(req, res, next) {
       });
     }
 
-    const isTokenBlackListed =
-      await tokenBlackListModel.findOne({ token });
+    const isTokenBlackListed = await tokenBlackListModel.findOne({ token });
 
     if (isTokenBlackListed) {
       return res.status(401).json({
         success: false,
-        message: "Token is Invalid",
+        message: "Token is invalid",
       });
     }
 
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET
-    );
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized, invalid or expired token",
+      });
+    }
 
-    req.user = decoded;
+    const user = await userModel
+      .findById(decoded.id)
+      .select("_id username email isVerified");
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized, user not found",
+      });
+    }
+
+    if (!user.isVerified) {
+      return res.status(403).json({
+        success: false,
+        requiresVerification: true,
+        email: user.email,
+        message: "Please verify your email address to access this application",
+      });
+    }
+
+    req.user = {
+      id: user._id.toString(),
+      username: user.username,
+      email: user.email,
+      isVerified: user.isVerified,
+    };
 
     next();
-
   } catch (error) {
+    console.error("Auth middleware error:", error);
     return res.status(500).json({
       success: false,
       message: "Internal server error",
-      error: error.message,
     });
   }
 }
