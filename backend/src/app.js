@@ -6,6 +6,8 @@ const multer = require("multer");
 
 const authRouter = require("./routes/auth.routes");
 const interviewRouter = require("./routes/interview.routes");
+const adminRouter = require("./routes/admin.routes");
+const notificationRouter = require("./routes/notification.routes");
 
 const app = express();
 
@@ -39,13 +41,15 @@ app.use(
   cors({
     origin: allowedOrigins,
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   })
 );
 
 // Routes
 app.use("/api/auth", authRouter);
 app.use("/api/interview", interviewRouter);
+app.use("/api/admin", adminRouter);
+app.use("/api/notifications", notificationRouter);
 
 // Health check
 app.get("/", (req, res) => {

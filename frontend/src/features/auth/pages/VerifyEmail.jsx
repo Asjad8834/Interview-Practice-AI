@@ -198,6 +198,9 @@ const VerifyEmail = () => {
             <div className="otp-email-pill">
               <span>Verification code sent to</span>
               <strong>{email}</strong>
+              <span className="otp-spam-hint">
+                Check your spam or junk folder if you don&apos;t see it shortly.
+              </span>
             </div>
           ) : (
             <div className="input-group">

@@ -5,6 +5,7 @@ import { useInterview } from "../hooks/useInterview";
 import { useAuth } from "../../auth/hooks/useAuth";
 import LoadingScreen from "../../../components/LoadingScreen";
 import LogoutIcon from "../../../components/LogoutIcon";
+import NotificationBell from "../../../components/NotificationBell";
 import UserBadge from "../../../components/UserBadge";
 
 const MAX_RESUME_SIZE_BYTES = 3 * 1024 * 1024;
@@ -136,6 +137,8 @@ const Home = () => {
       {/* Top Account Bar */}
       <div className="home-topbar">
         <UserBadge user={user} variant="topbar" />
+
+        <NotificationBell align="right" />
 
         <button
           type="button"

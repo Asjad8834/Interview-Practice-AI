@@ -5,6 +5,7 @@ import { useInterview } from "../hooks/useInterview";
 import { useAuth } from "../../auth/hooks/useAuth";
 import LoadingScreen from "../../../components/LoadingScreen";
 import LogoutIcon from "../../../components/LogoutIcon";
+import NotificationBell from "../../../components/NotificationBell";
 import UserBadge from "../../../components/UserBadge";
 
 const NAV_ITEMS = [
@@ -250,26 +251,30 @@ const Interview = () => {
         {/* Left Navigation */}
         <nav className="interview-nav">
           <div className="nav-content">
-            <button
-              type="button"
-              className="interview-nav__back"
-              onClick={() => navigate("/")}
-            >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+            <div className="interview-nav__top">
+              <button
+                type="button"
+                className="interview-nav__back"
+                onClick={() => navigate("/")}
               >
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-              Back to Dashboard
-            </button>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+                Back to Dashboard
+              </button>
+
+              <NotificationBell align="left" />
+            </div>
 
             <p className="interview-nav__label">Sections</p>
 

@@ -13,9 +13,17 @@ const escapeHtml = (value = "") =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
-function buildRawMimeMessage({ from, to, subject, text, html }) {
+function buildRawMimeMessage({ from, to, replyTo, subject, text, html }) {
   return new Promise((resolve, reject) => {
-    const mail = new MailComposer({ from, to, subject, text, html });
+    const mail = new MailComposer({
+      from,
+      to,
+      replyTo,
+      subject,
+      text,
+      html,
+      date: new Date(),
+    });
     mail.compile().build((err, message) => {
       if (err) return reject(err);
       return resolve(message.toString("base64url"));
@@ -58,9 +66,16 @@ async function fetchGmailAccessToken() {
   return data.access_token;
 }
 
-async function sendViaGmailRestApi({ from, to, subject, text, html }) {
+async function sendViaGmailRestApi({ from, to, replyTo, subject, text, html }) {
   const accessToken = await fetchGmailAccessToken();
-  const raw = await buildRawMimeMessage({ from, to, subject, text, html });
+  const raw = await buildRawMimeMessage({
+    from,
+    to,
+    replyTo,
+    subject,
+    text,
+    html,
+  });
 
   const response = await fetch(GMAIL_SEND_URL, {
     method: "POST",
@@ -83,7 +98,7 @@ async function sendViaGmailRestApi({ from, to, subject, text, html }) {
   return data;
 }
 
-async function sendViaSmtpFallback({ from, to, subject, text, html }) {
+async function sendViaSmtpFallback({ from, to, replyTo, subject, text, html }) {
   const accessToken = await fetchGmailAccessToken();
 
   const transporter = nodemailer.createTransport({
@@ -104,7 +119,7 @@ async function sendViaSmtpFallback({ from, to, subject, text, html }) {
     },
   });
 
-  return transporter.sendMail({ from, to, subject, text, html });
+  return transporter.sendMail({ from, to, replyTo, subject, text, html });
 }
 
 const sendEmail = async ({ to, subject, text, html }) => {
@@ -114,6 +129,7 @@ const sendEmail = async ({ to, subject, text, html }) => {
 
   const mailPayload = {
     from: `"AI Interview Prep" <${process.env.GOOGLE_USER}>`,
+    replyTo: process.env.GOOGLE_USER,
     to,
     subject,
     text,
@@ -207,7 +223,7 @@ const buildVerificationOtpHtml = ({ username, otp, expiresInMinutes }) => {
               </p>
 
               <!-- OTP Box -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px 0;">
                 <tr>
                   <td align="center" style="background-color:#1c2230;border:1px solid #3b2a4a;border-radius:14px;padding:24px 16px;">
                     <p style="margin:0 0 10px 0;font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:#7d8590;">
@@ -216,47 +232,16 @@ const buildVerificationOtpHtml = ({ username, otp, expiresInMinutes }) => {
                     <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:36px;font-weight:800;letter-spacing:10px;color:#ffffff;padding-left:10px;line-height:1.2;">
                       ${safeOtp}
                     </div>
-                    <div style="margin-top:14px;display:inline-block;padding:5px 12px;border-radius:999px;background-color:rgba(255,45,120,0.12);border:1px solid rgba(255,45,120,0.3);font-size:12px;font-weight:600;color:#ff6b9d;">
+                    <p style="margin:14px 0 0 0;font-size:12px;font-weight:600;color:#ff6b9d;">
                       Expires in ${expiresInMinutes} minutes
-                    </div>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Feature Highlights -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#121720;border:1px solid #232b3d;border-radius:12px;margin:0 0 24px 0;">
-                <tr>
-                  <td style="padding:18px 20px;">
-                    <p style="margin:0 0 10px 0;font-size:13px;font-weight:600;color:#e6edf3;">
-                      Once verified, you&rsquo;ll unlock:
                     </p>
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                      <tr>
-                        <td style="padding:4px 0;font-size:13px;line-height:1.5;color:#9da7b3;">
-                          <span style="color:#ff2d78;font-weight:700;margin-right:8px;">&#10003;</span>
-                          Tailored technical &amp; behavioral interview questions
-                        </td>
-                      </tr>
-                      <tr>
-                        <td style="padding:4px 0;font-size:13px;line-height:1.5;color:#9da7b3;">
-                          <span style="color:#a855f7;font-weight:700;margin-right:8px;">&#10003;</span>
-                          Role match scoring, skill gap analysis &amp; day-by-day prep roadmap
-                        </td>
-                      </tr>
-                      <tr>
-                        <td style="padding:4px 0;font-size:13px;line-height:1.5;color:#9da7b3;">
-                          <span style="color:#3fb950;font-weight:700;margin-right:8px;">&#10003;</span>
-                          Instant AI-tailored resume PDF downloads
-                        </td>
-                      </tr>
-                    </table>
                   </td>
                 </tr>
               </table>
 
               <!-- Security Notice -->
               <p style="margin:0;font-size:12px;line-height:1.6;color:#7d8590;text-align:center;">
-                For your security, never share this code with anyone. If you didn&rsquo;t create an AI Interview Prep account, you can safely ignore this email.
+                Never share this code with anyone. If you did not request this code, you can safely ignore this email.
               </p>
             </td>
           </tr>
@@ -334,7 +319,7 @@ async function sendVerificationOtpEmail({
   otp,
   expiresInMinutes = 10,
 }) {
-  const subject = `${otp} is your AI Interview Prep verification code`;
+  const subject = "Your AI Interview Prep verification code";
   const text = [
     `Hi ${username || "there"},`,
     "",
@@ -366,8 +351,88 @@ async function sendWelcomeEmail({ email, username }) {
   return sendEmail({ to: email, subject, text, html });
 }
 
+const NOTIFICATION_TYPE_META = {
+  info: { label: "Update", color: "#60a5fa" },
+  success: { label: "Good News", color: "#3fb950" },
+  warning: { label: "Important Notice", color: "#f5a623" },
+  announcement: { label: "Announcement", color: "#ff6b9d" },
+};
+
+async function sendAdminNotificationEmail({
+  email,
+  username,
+  title,
+  message,
+  type = "info",
+}) {
+  const safeName = escapeHtml(username || "there");
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message).replace(/\r?\n/g, "<br />");
+  const meta = NOTIFICATION_TYPE_META[type] || NOTIFICATION_TYPE_META.info;
+  const year = new Date().getFullYear();
+
+  const subject = `${title} — AI Interview Prep`;
+  const text = [
+    `Hi ${username || "there"},`,
+    "",
+    title,
+    "",
+    message,
+    "",
+    "— AI Interview Prep Team",
+  ].join("\n");
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0d1117;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e6edf3;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0d1117;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#161b22;border:1px solid #2a3348;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="height:5px;background:linear-gradient(90deg,#ff2d78 0%,#a855f7 55%,#6366f1 100%);font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px;">
+              <p style="margin:0 0 10px 0;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:${meta.color};">
+                ${escapeHtml(meta.label)}
+              </p>
+              <h1 style="margin:0 0 14px 0;font-size:21px;line-height:1.35;font-weight:700;color:#ffffff;">
+                ${safeTitle}
+              </h1>
+              <p style="margin:0 0 14px 0;font-size:14px;color:#9da7b3;">
+                Hi <strong style="color:#e6edf3;">${safeName}</strong>,
+              </p>
+              <div style="padding:16px 18px;background-color:#1c2230;border:1px solid #2a3348;border-radius:12px;font-size:14px;line-height:1.65;color:#e6edf3;">
+                ${safeMessage}
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 32px;background-color:#11161f;border-top:1px solid #232b3d;text-align:center;">
+              <p style="margin:0;font-size:12px;color:#6e7681;">
+                &copy; ${year} AI Interview Prep
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return sendEmail({ to: email, subject, text, html });
+}
+
 module.exports = {
   sendEmail,
   sendVerificationOtpEmail,
   sendWelcomeEmail,
+  sendAdminNotificationEmail,
 };
