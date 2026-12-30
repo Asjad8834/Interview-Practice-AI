@@ -8,12 +8,13 @@ const authRouter = require("./routes/auth.routes");
 const interviewRouter = require("./routes/interview.routes");
 const adminRouter = require("./routes/admin.routes");
 const notificationRouter = require("./routes/notification.routes");
+const { globalApiLimiter } = require("./middlewares/rateLimit.middleware");
 
 const app = express();
 
 // Security hardening
 app.disable("x-powered-by");
-app.set("trust proxy", 1);
+app.set("trust proxy", true);
 
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -44,6 +45,9 @@ app.use(
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   })
 );
+
+// Global API rate limit across all /api/* routes
+app.use("/api", globalApiLimiter);
 
 // Routes
 app.use("/api/auth", authRouter);
