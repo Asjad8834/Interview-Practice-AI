@@ -13,6 +13,8 @@ const PUBLIC_AUTH_PATHS = [
   "/auth/register",
   "/auth/verify-otp",
   "/auth/resend-otp",
+  "/auth/forgot-password",
+  "/auth/reset-password",
 ];
 
 // Attach JWT to every request

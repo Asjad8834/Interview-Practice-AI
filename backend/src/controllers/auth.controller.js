@@ -6,6 +6,7 @@ const userModel = require("../models/user.model");
 const tokenBlackListModel = require("../models/tokenBlackList.model");
 const {
   sendVerificationOtpEmail,
+  sendPasswordResetOtpEmail,
   sendWelcomeEmail,
 } = require("../services/email.service");
 
@@ -338,6 +339,7 @@ async function resendOtp(req, res) {
       }
     }
 
+    const previousLastSentAt = user.verificationOtpLastSentAt;
     const otp = generateOtp();
     user.verificationOtp = hashOtp(otp);
     user.verificationOtpExpiresAt = new Date(now + OTP_EXPIRY_MS);
@@ -345,12 +347,18 @@ async function resendOtp(req, res) {
     user.verificationOtpAttempts = 0;
     await user.save();
 
-    await sendVerificationOtpEmail({
-      email: user.email,
-      username: user.username,
-      otp,
-      expiresInMinutes: OTP_EXPIRY_MINUTES,
-    });
+    try {
+      await sendVerificationOtpEmail({
+        email: user.email,
+        username: user.username,
+        otp,
+        expiresInMinutes: OTP_EXPIRY_MINUTES,
+      });
+    } catch (emailError) {
+      user.verificationOtpLastSentAt = previousLastSentAt || null;
+      await user.save().catch(() => {});
+      throw emailError;
+    }
 
     return res.status(200).json({
       success: true,
@@ -544,6 +552,196 @@ async function getMe(req, res) {
   }
 }
 
+/**
+ * @name forgotPassword
+ * @description Send a 6-digit password reset OTP without revealing account existence
+ * @access Public
+ */
+async function forgotPassword(req, res) {
+  try {
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+
+    if (!email || !EMAIL_REGEX.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address",
+      });
+    }
+
+    const genericResponse = {
+      success: true,
+      message:
+        "If an account exists with this email, a 6-digit password reset code has been sent.",
+    };
+
+    const user = await userModel.findOne({ email });
+
+    if (!user) {
+      return res.status(200).json(genericResponse);
+    }
+
+    const now = Date.now();
+    if (user.resetPasswordOtpLastSentAt) {
+      const elapsed = now - user.resetPasswordOtpLastSentAt.getTime();
+      if (elapsed < OTP_RESEND_COOLDOWN_MS) {
+        const retryAfterSeconds = Math.ceil(
+          (OTP_RESEND_COOLDOWN_MS - elapsed) / 1000
+        );
+        return res.status(429).json({
+          success: false,
+          retryAfterSeconds,
+          message: `Please wait ${retryAfterSeconds}s before requesting another reset code.`,
+        });
+      }
+    }
+
+    const previousLastSentAt = user.resetPasswordOtpLastSentAt;
+    const otp = generateOtp();
+    user.resetPasswordOtp = hashOtp(otp);
+    user.resetPasswordOtpExpiresAt = new Date(now + OTP_EXPIRY_MS);
+    user.resetPasswordOtpLastSentAt = new Date(now);
+    user.resetPasswordOtpAttempts = 0;
+    await user.save();
+
+    try {
+      await sendPasswordResetOtpEmail({
+        email: user.email,
+        username: user.username,
+        otp,
+        expiresInMinutes: OTP_EXPIRY_MINUTES,
+      });
+    } catch (emailError) {
+      user.resetPasswordOtpLastSentAt = previousLastSentAt || null;
+      await user.save().catch(() => {});
+      throw emailError;
+    }
+
+    return res.status(200).json(genericResponse);
+  } catch (error) {
+    console.error("Forgot password error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to send password reset code right now. Please try again.",
+    });
+  }
+}
+
+/**
+ * @name resetPassword
+ * @description Verify the 6-digit reset OTP and update the user's password
+ * @access Public
+ */
+async function resetPassword(req, res) {
+  try {
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+    const otp = String(req.body.otp ?? "").trim();
+    const newPassword =
+      typeof req.body.newPassword === "string" ? req.body.newPassword : "";
+
+    if (!email || !EMAIL_REGEX.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address",
+      });
+    }
+
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({
+        success: false,
+        message: "Reset code must be a 6-digit number",
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 6 characters long",
+      });
+    }
+
+    const user = await userModel.findOne({ email });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired reset code",
+      });
+    }
+
+    if (user.resetPasswordOtpAttempts >= MAX_OTP_ATTEMPTS) {
+      return res.status(429).json({
+        success: false,
+        message:
+          "Too many failed attempts. Please request a new password reset code.",
+      });
+    }
+
+    if (
+      !user.resetPasswordOtp ||
+      !user.resetPasswordOtpExpiresAt ||
+      user.resetPasswordOtpExpiresAt < new Date()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Reset code has expired. Please request a new one.",
+      });
+    }
+
+    if (!isOtpMatch(otp, user.resetPasswordOtp)) {
+      user.resetPasswordOtpAttempts += 1;
+      await user.save();
+
+      const remaining = Math.max(
+        0,
+        MAX_OTP_ATTEMPTS - user.resetPasswordOtpAttempts
+      );
+
+      return res.status(400).json({
+        success: false,
+        message:
+          remaining > 0
+            ? `Invalid reset code. ${remaining} attempt${
+                remaining === 1 ? "" : "s"
+              } remaining.`
+            : "Too many failed attempts. Please request a new password reset code.",
+      });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    user.resetPasswordOtp = null;
+    user.resetPasswordOtpExpiresAt = null;
+    user.resetPasswordOtpAttempts = 0;
+
+    // Proving email ownership via reset OTP also verifies pending accounts
+    if (!user.isVerified) {
+      user.isVerified = true;
+      user.verificationOtp = null;
+      user.verificationOtpExpiresAt = null;
+      user.verificationOtpAttempts = 0;
+    }
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "Password reset successfully! You can now log in with your new password.",
+    });
+  } catch (error) {
+    console.error("Reset password error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+}
+
 module.exports = {
   registerUser,
   verifyOtp,
@@ -551,4 +749,6 @@ module.exports = {
   loginUser,
   logOutUser,
   getMe,
+  forgotPassword,
+  resetPassword,
 };

@@ -401,6 +401,104 @@ async function sendVerificationOtpEmail({
   return sendEmail({ to: email, subject, text, html });
 }
 
+async function sendPasswordResetOtpEmail({
+  email,
+  username,
+  otp,
+  expiresInMinutes = 10,
+}) {
+  const safeName = escapeHtml(username || "there");
+  const safeOtp = escapeHtml(otp);
+  const year = new Date().getFullYear();
+
+  const subject = "Reset your AI Interview Prep password";
+  const text = [
+    `Hi ${username || "there"},`,
+    "",
+    `Your AI Interview Prep password reset code is: ${otp}`,
+    `This code expires in ${expiresInMinutes} minutes.`,
+    "",
+    "Enter this code on the password reset page to choose a new password.",
+    "If you did not request a password reset, you can safely ignore this email — your password has not been changed.",
+  ].join("\n");
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reset your password — AI Interview Prep</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0d1117;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e6edf3;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0d1117;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#161b22;border:1px solid #2a3348;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="height:5px;background:linear-gradient(90deg,#ff2d78 0%,#a855f7 55%,#6366f1 100%);font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:32px 32px 18px 32px;text-align:center;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center">
+                <tr>
+                  <td style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#ff2d78,#a855f7);text-align:center;vertical-align:middle;font-size:18px;font-weight:800;color:#ffffff;letter-spacing:-0.5px;">
+                    AI
+                  </td>
+                  <td style="padding-left:12px;font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.4px;">
+                    AI Interview Prep
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 32px 28px 32px;">
+              <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#a855f7;text-align:center;">
+                Password Reset
+              </p>
+              <h1 style="margin:0 0 14px 0;font-size:24px;line-height:1.3;font-weight:700;color:#ffffff;text-align:center;">
+                Reset your password
+              </h1>
+              <p style="margin:0 0 24px 0;font-size:15px;line-height:1.65;color:#9da7b3;text-align:center;">
+                Hi <strong style="color:#e6edf3;">${safeName}</strong>, we received a request to reset the password for your AI Interview Prep account. Use the 6-digit code below to set a new password.
+              </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px 0;">
+                <tr>
+                  <td align="center" style="background-color:#1c2230;border:1px solid #3b2a4a;border-radius:14px;padding:24px 16px;">
+                    <p style="margin:0 0 10px 0;font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:#7d8590;">
+                      Your 6-Digit Reset Code
+                    </p>
+                    <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:36px;font-weight:800;letter-spacing:10px;color:#ffffff;padding-left:10px;line-height:1.2;">
+                      ${safeOtp}
+                    </div>
+                    <p style="margin:14px 0 0 0;font-size:12px;font-weight:600;color:#ff6b9d;">
+                      Expires in ${expiresInMinutes} minutes
+                    </p>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#7d8590;text-align:center;">
+                Never share this code with anyone. If you did not request a password reset, you can safely ignore this email &mdash; your account remains secure.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 32px;background-color:#11161f;border-top:1px solid #232b3d;text-align:center;">
+              <p style="margin:0;font-size:12px;color:#6e7681;">
+                &copy; ${year} AI Interview Prep &bull; Personalized AI Interview Coaching
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return sendEmail({ to: email, subject, text, html });
+}
+
 async function sendWelcomeEmail({ email, username }) {
   const subject = "Welcome to AI Interview Prep — Your account is verified!";
   const text = [
@@ -499,6 +597,7 @@ async function sendAdminNotificationEmail({
 module.exports = {
   sendEmail,
   sendVerificationOtpEmail,
+  sendPasswordResetOtpEmail,
   sendWelcomeEmail,
   sendAdminNotificationEmail,
 };

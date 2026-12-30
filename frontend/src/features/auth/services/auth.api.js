@@ -36,6 +36,24 @@ export async function login({ email, password }) {
   return data;
 }
 
+export async function forgotPassword({ email }) {
+  const { data } = await api.post("/auth/forgot-password", {
+    email,
+  });
+
+  return data;
+}
+
+export async function resetPassword({ email, otp, newPassword }) {
+  const { data } = await api.post("/auth/reset-password", {
+    email,
+    otp,
+    newPassword,
+  });
+
+  return data;
+}
+
 export async function logout() {
   const { data } = await api.post("/auth/logout");
 

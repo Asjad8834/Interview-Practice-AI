@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useNavigate, Link } from "react-router";
+import { Navigate, useLocation, useNavigate, Link } from "react-router";
 
 import { useAuth } from "../hooks/useAuth";
 import AuthLayout from "../components/AuthLayout";
@@ -7,12 +7,14 @@ import AuthLoader from "../components/AuthLoader";
 import "../auth.form.scss";
 
 const Login = () => {
+  const location = useLocation();
   const navigate = useNavigate();
   const { user, loading, submitting, handleLogin } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState(location.state?.notice || "");
 
   if (loading) {
     return <AuthLoader />;
@@ -25,6 +27,7 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setNotice("");
 
     const result = await handleLogin({
       email: email.trim(),
@@ -59,6 +62,12 @@ const Login = () => {
     >
       <div className="form-container">
         <form onSubmit={handleSubmit}>
+          {notice && (
+            <p className="auth-notice" role="status">
+              {notice}
+            </p>
+          )}
+
           {error && (
             <p className="auth-error" role="alert">
               {error}
@@ -99,6 +108,12 @@ const Login = () => {
               }}
               required
             />
+          </div>
+
+          <div className="auth-forgot-row">
+            <Link to="/forgot-password" className="auth-forgot-link">
+              Forgot password?
+            </Link>
           </div>
 
           <button

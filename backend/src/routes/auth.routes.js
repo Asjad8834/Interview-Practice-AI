@@ -36,6 +36,24 @@ authRouter.post("/resend-otp", otpResendLimiter, authController.resendOtp);
 authRouter.post("/login", authLimiter, authController.loginUser);
 
 /**
+ * @route POST /api/auth/forgot-password
+ * @description Send a 6-digit password reset OTP to the user's email
+ * @access Public
+ */
+authRouter.post(
+  "/forgot-password",
+  otpResendLimiter,
+  authController.forgotPassword
+);
+
+/**
+ * @route POST /api/auth/reset-password
+ * @description Verify reset OTP and set a new password
+ * @access Public
+ */
+authRouter.post("/reset-password", authLimiter, authController.resetPassword);
+
+/**
  * @route POST /api/auth/logout
  * @description Clear token from user cookie and add token to the blacklist
  * @access Public

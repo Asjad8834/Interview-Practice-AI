@@ -68,6 +68,22 @@
       color: #777;
       margin-top: 2px;
     }
+
+    .otp-change-email {
+      margin-top: 4px;
+      background: none;
+      border: none;
+      padding: 0;
+      color: #df5792;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+
+      &:hover {
+        color: #f09c57;
+      }
+    }
   }
 
   .otp-grid {
@@ -179,6 +195,24 @@
         transition: background-color 9999s ease-in-out 0s;
         caret-color: white;
       }
+    }
+  }
+
+  .auth-forgot-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -6px;
+    padding-right: 6px;
+  }
+
+  .auth-forgot-link {
+    font-size: 13px;
+    color: #a3a3a3;
+    text-decoration: none;
+    transition: color 0.2s ease;
+
+    &:hover {
+      color: #df5792;
     }
   }
 

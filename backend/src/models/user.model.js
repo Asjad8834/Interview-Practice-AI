@@ -46,6 +46,26 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+
+    resetPasswordOtp: {
+      type: String,
+      default: null,
+    },
+
+    resetPasswordOtpExpiresAt: {
+      type: Date,
+      default: null,
+    },
+
+    resetPasswordOtpLastSentAt: {
+      type: Date,
+      default: null,
+    },
+
+    resetPasswordOtpAttempts: {
+      type: Number,
+      default: 0,
+    },
   },
   { timestamps: true }
 );

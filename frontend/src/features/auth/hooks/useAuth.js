@@ -5,6 +5,8 @@ import {
   register,
   verifyOtp,
   resendOtp,
+  forgotPassword,
+  resetPassword,
   logout,
 } from "../services/auth.api";
 
@@ -166,6 +168,57 @@ export const useAuth = () => {
     }
   }, []);
 
+  const handleForgotPassword = useCallback(async ({ email }) => {
+    try {
+      const data = await forgotPassword({ email });
+      return {
+        ok: true,
+        message: data.message,
+        error: null,
+        retryAfterSeconds: 60,
+      };
+    } catch (error) {
+      const errData = error.response?.data;
+      const message =
+        errData?.message ||
+        error.message ||
+        "Unable to send password reset code.";
+
+      console.error("Forgot password failed:", errData || error.message);
+
+      return {
+        ok: false,
+        message: null,
+        error: message,
+        retryAfterSeconds: errData?.retryAfterSeconds ?? 0,
+      };
+    }
+  }, []);
+
+  const handleResetPassword = useCallback(
+    async ({ email, otp, newPassword }) => {
+      setSubmitting(true);
+
+      try {
+        const data = await resetPassword({ email, otp, newPassword });
+        return { ok: true, message: data.message, error: null };
+      } catch (error) {
+        const errData = error.response?.data;
+        const message =
+          errData?.message ||
+          error.message ||
+          "Unable to reset password. Please check the code and try again.";
+
+        console.error("Reset password failed:", errData || error.message);
+
+        return { ok: false, message: null, error: message };
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [setSubmitting]
+  );
+
   const handleLogout = useCallback(async () => {
     setSubmitting(true);
 
@@ -188,6 +241,8 @@ export const useAuth = () => {
     handleRegister,
     handleVerifyOtp,
     handleResendOtp,
+    handleForgotPassword,
+    handleResetPassword,
     handleLogout,
   };
 };
