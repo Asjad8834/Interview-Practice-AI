@@ -1,9 +1,18 @@
 const nodemailer = require("nodemailer");
 const MailComposer = require("nodemailer/lib/mail-composer");
 
+const RESEND_API_URL = "https://api.resend.com/emails";
 const OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GMAIL_SEND_URL =
   "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
+
+const hasGmailOAuthConfig = () =>
+  Boolean(
+    process.env.GOOGLE_USER &&
+      process.env.GOOGLE_CLIENT_ID &&
+      process.env.GOOGLE_CLIENT_SECRET &&
+      process.env.GOOGLE_REFRESH_TOKEN
+  );
 
 const escapeHtml = (value = "") =>
   String(value)
@@ -122,9 +131,70 @@ async function sendViaSmtpFallback({ from, to, replyTo, subject, text, html }) {
   return transporter.sendMail({ from, to, replyTo, subject, text, html });
 }
 
+async function sendViaResend({ to, subject, text, html }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is not configured.");
+  }
+
+  const from =
+    process.env.EMAIL_FROM ||
+    "AI Interview Prep <noreply@verification.asjadiftakhar.com>";
+  const replyTo = process.env.EMAIL_REPLY_TO?.trim();
+
+  const payload = {
+    from,
+    to: Array.isArray(to) ? to : [to],
+    subject,
+    text,
+    html,
+  };
+
+  if (replyTo) {
+    payload.reply_to = replyTo;
+  }
+
+  const response = await fetch(RESEND_API_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const reason = data?.message || data?.name || `HTTP ${response.status}`;
+    throw new Error(`Resend API send failed: ${reason}`);
+  }
+
+  return data;
+}
+
 const sendEmail = async ({ to, subject, text, html }) => {
+  // 1. Primary: Resend HTTPS API (custom domain SPF/DKIM/DMARC -> Primary Inbox)
+  if (process.env.RESEND_API_KEY) {
+    try {
+      return await sendViaResend({ to, subject, text, html });
+    } catch (resendError) {
+      console.error("Resend API failed:", resendError.message);
+
+      if (!hasGmailOAuthConfig()) {
+        throw resendError;
+      }
+
+      console.warn("Falling back to Gmail OAuth2 HTTPS API...");
+    }
+  }
+
+  // 2. Fallback: Gmail REST API over HTTPS (port 443) -> IPv4 SMTP
   if (!process.env.GOOGLE_USER) {
-    throw new Error("GOOGLE_USER environment variable is not set.");
+    throw new Error(
+      "No email provider configured (set RESEND_API_KEY or Gmail OAuth2 env vars)."
+    );
   }
 
   const mailPayload = {
@@ -136,7 +206,6 @@ const sendEmail = async ({ to, subject, text, html }) => {
     html,
   };
 
-  // Primary: Gmail REST API over HTTPS (port 443 — works on Render free tier where SMTP is blocked)
   try {
     return await sendViaGmailRestApi(mailPayload);
   } catch (apiError) {
@@ -154,13 +223,10 @@ const sendEmail = async ({ to, subject, text, html }) => {
   }
 };
 
-// Lightweight startup check over HTTPS (never touches blocked SMTP ports)
-if (
-  process.env.GOOGLE_USER &&
-  process.env.GOOGLE_CLIENT_ID &&
-  process.env.GOOGLE_CLIENT_SECRET &&
-  process.env.GOOGLE_REFRESH_TOKEN
-) {
+// Lightweight startup check
+if (process.env.RESEND_API_KEY) {
+  console.log("Email service (Resend HTTPS) is ready");
+} else if (hasGmailOAuthConfig()) {
   fetchGmailAccessToken()
     .then(() => console.log("Email service (Gmail OAuth2 HTTPS) is ready"))
     .catch((err) =>

@@ -287,10 +287,11 @@ async function getAdminOverview(req, res) {
     const systemHealth = {
       mongoConnected: mongoose.connection.readyState === 1,
       emailConfigured: Boolean(
-        process.env.GOOGLE_USER &&
-          process.env.GOOGLE_CLIENT_ID &&
-          process.env.GOOGLE_CLIENT_SECRET &&
-          process.env.GOOGLE_REFRESH_TOKEN
+        process.env.RESEND_API_KEY ||
+          (process.env.GOOGLE_USER &&
+            process.env.GOOGLE_CLIENT_ID &&
+            process.env.GOOGLE_CLIENT_SECRET &&
+            process.env.GOOGLE_REFRESH_TOKEN)
       ),
       aiConfigured: Boolean(process.env.GOOGLE_GENAI_API_KEY),
       uptimeSeconds: Math.floor(process.uptime()),
